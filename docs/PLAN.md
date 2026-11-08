@@ -8,14 +8,15 @@ This document breaks the project into explicit, testable stages. Each part is tr
 - Part 3 is complete: the user confirmed the Kanban board displays from the Docker app.
 - Part 4 is complete: sign-in uses the required `user` / `password` credentials and remains active for the current browser session until sign-out or session end.
 - The sign-in is an MVP-only client-side gate, not server-side authentication or a security boundary.
-- Part 5 is complete: the user approved the SQLite schema proposal in [DATABASE.md](./DATABASE.md) and [db_schema.json](./db_schema.json). Part 6 is next.
+- Part 5 is complete: the user approved the SQLite schema in [DATABASE.md](./DATABASE.md) and [db_schema.json](./db_schema.json).
+- Part 6 is implemented and tested: SQLite persistence and board API routes are in place. The user approved keeping this phase local-only; Docker Compose binds to `127.0.0.1`, and the API remains unauthenticated until server-side sessions are implemented.
 - The frontend is a static Next.js export served by FastAPI from `/`.
 - Docker maps host port `8001` to container port `8000`. Use `http://localhost:8001/`; port `8000` previously returned the old placeholder page in the user's environment. The exact cause of that port-8000 response was not established.
 - Drag-and-drop targeting uses pointer intersection first with a nearest-corner fallback. A real browser check and the user confirmed moving a card between columns works and the card leaves its source column. The browser test asserts both conditions.
 - On Windows, from the repository root, start with `.\scripts\start.ps1` and stop with `.\scripts\stop.ps1`. The start script builds and starts the Compose service and reports a non-zero Compose exit code.
 - On macOS/Linux, use `./scripts/start.sh` and `./scripts/stop.sh`.
-- Confirm the service with `docker compose ps`; the host port should show `8001->8000`. The root page should show Kanban Studio with five columns. API checks are `http://localhost:8001/api/health` and `http://localhost:8001/api/hello`.
-- The current board is demo-only in-memory frontend state. Changes are lost on page reload; database persistence is planned for later phases.
+- Confirm the service with `docker compose ps`; the host port should show `127.0.0.1:8001->8000`. The root page should show Kanban Studio with five columns. API checks are `http://localhost:8001/api/health`, `http://localhost:8001/api/hello`, and `http://localhost:8001/api/board`.
+- Board API changes persist in the SQLite database volume. The frontend remains demo-only until Part 7 connects it to the API.
 
 ## Part 1: Planning and repo guidance
 
@@ -139,22 +140,22 @@ Success criteria:
 Goal: add backend routes to read and update the Kanban board for a signed-in user.
 
 Checklist:
-- [ ] Create SQLite database initialization logic so the DB is created automatically when missing.
-- [ ] Define the backend models and repository functions for board, column, and card persistence.
-- [ ] Add read endpoints for fetching the current board state.
-- [ ] Add write endpoints for renaming columns, creating cards, deleting cards, and moving cards.
-- [ ] Add backend unit tests that cover each mutation and fetch operation.
-- [ ] Validate that routes operate precisely for the current user context.
+- [x] Create SQLite database initialization logic so the DB is created automatically when missing.
+- [x] Define the backend models and repository functions for board, column, and card persistence.
+- [x] Add read endpoints for fetching the current board state.
+- [x] Add write endpoints for renaming columns, creating, editing, deleting, and moving cards.
+- [x] Add backend unit tests that cover each mutation and fetch operation.
+- [x] Validate that routes operate for the fixed MVP user context; keep the API localhost-only until server-side authentication is added.
 
 Tests and validation:
-- Run backend unit tests for all endpoints and data mutation paths.
-- Test database creation when no SQLite file exists.
-- Confirm the board state remains consistent after repeated moves and edits.
+- [x] Run backend unit tests for all endpoints and data mutation paths.
+- [x] Test database creation when no SQLite file exists.
+- [x] Confirm the board state remains consistent after repeated moves and edits.
 
 Success criteria:
-- The backend writes and reads the board reliably.
-- Database creation is automatic and safe.
-- There is clear evidence that each API route behaves correctly.
+- [x] The backend writes and reads the board reliably.
+- [x] Database creation is automatic and safe.
+- [x] There is clear evidence that each API route behaves correctly.
 
 ---
 

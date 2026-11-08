@@ -5,7 +5,13 @@ services:
       dockerfile: Dockerfile
     container_name: pm-backend
     ports:
-      - "8001:8000"
+      - "127.0.0.1:8001:8000"
     restart: unless-stopped
     environment:
       PYTHONUNBUFFERED: "1"
+      PM_DATABASE_PATH: /app/backend/data/pm.sqlite3
+    volumes:
+      - pm-data:/app/backend/data
+
+volumes:
+  pm-data:

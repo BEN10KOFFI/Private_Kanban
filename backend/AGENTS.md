@@ -13,9 +13,10 @@ The backend is set up to do the following:
 ## Key files
 
 - `app/main.py`: FastAPI application entry point
+- `app/database.py`: SQLite initialization, seed data, and board queries
 - `pyproject.toml`: Python dependency metadata for the backend
 - `app/__init__.py`: package marker
-- `tests/test_frontend_serving.py`: integration tests for static frontend and API routes
+- `tests/test_board_api.py`: API, persistence, and static-serving integration tests
 
 ## Runtime expectations
 
@@ -23,7 +24,8 @@ The backend is set up to do the following:
 - FastAPI
 - Uvicorn
 - Static frontend assets must be built into `app/static` for the Docker image. Set `PM_STATIC_DIR` when running the backend outside Docker.
-- SQLite is planned for later phases, but the current implementation is intentionally minimal to prove the service runs correctly.
+- SQLite is stored at `backend/data/pm.sqlite3` by default. Set `PM_DATABASE_PATH` to override it.
+- The Docker Compose service publishes only on localhost. Board API endpoints are unauthenticated and must not be exposed outside this local-only MVP.
 
 ## Local validation
 
@@ -42,7 +44,8 @@ python -m uvicorn app.main:app --host 0.0.0.0 --port 8000
 
 Then verify:
 - `http://localhost:8000/` renders the Kanban board
+- `http://localhost:8000/api/board` returns the persisted board
 - `http://localhost:8000/api/health` returns JSON
 - `http://localhost:8000/api/hello` returns a message from the API
 
-Install the optional test dependencies with `uv pip install --system -e '.[test]'` and run `python -m pytest` from this directory to test backend serving and routes.
+Install the optional test dependencies with `uv pip install --system -e '.[test]'` and run `python -m pytest` from this directory to test backend serving, API mutations, and database behavior.
