@@ -8,6 +8,7 @@ This document breaks the project into explicit, testable stages. Each part is tr
 - Part 3 is complete: the user confirmed the Kanban board displays from the Docker app.
 - Part 4 is complete: sign-in uses the required `user` / `password` credentials and remains active for the current browser session until sign-out or session end.
 - The sign-in is an MVP-only client-side gate, not server-side authentication or a security boundary.
+- Part 5 is complete: the user approved the SQLite schema proposal in [DATABASE.md](./DATABASE.md) and [db_schema.json](./db_schema.json). Part 6 is next.
 - The frontend is a static Next.js export served by FastAPI from `/`.
 - Docker maps host port `8001` to container port `8000`. Use `http://localhost:8001/`; port `8000` previously returned the old placeholder page in the user's environment. The exact cause of that port-8000 response was not established.
 - Drag-and-drop targeting uses pointer intersection first with a nearest-corner fallback. A real browser check and the user confirmed moving a card between columns works and the card leaves its source column. The browser test asserts both conditions.
@@ -115,16 +116,16 @@ Success criteria:
 Goal: define the persistent board model for multiple users and one board per user, then document it and obtain sign-off.
 
 Checklist:
-- [ ] Define a schema for users, boards, columns, and cards.
-- [ ] Keep the MVP limited to one board per signed-in user, while leaving room for future multi-user support.
-- [ ] Save the schema as JSON under [docs/](../docs/).
-- [ ] Document the database approach, data lifecycle, and migration strategy for local SQLite.
-- [ ] Present the schema to the user and confirm the design before backend implementation.
+- [x] Define a schema for users, boards, columns, and cards.
+- [x] Keep the MVP limited to one board per signed-in user, while leaving room for future multi-user support.
+- [x] Save the schema as JSON under [docs/](../docs/).
+- [x] Document the database approach, data lifecycle, and migration strategy for local SQLite.
+- [x] Present the schema to the user and confirm the design before backend implementation. The user approved it on 2026-11-08.
 
 Tests and validation:
-- Validate the schema is consistent with the application model.
-- Check that it supports board persistence, column editing, and card movement.
-- Confirm the file is machine-readable JSON and easy to review.
+- [x] Validate the schema is consistent with the current board model, ordered columns, and card movement.
+- [x] Check that it supports board persistence, column editing, and card movement.
+- [x] Confirm the schema is machine-readable JSON and easy to review.
 
 Success criteria:
 - The database design is approved by the user.
