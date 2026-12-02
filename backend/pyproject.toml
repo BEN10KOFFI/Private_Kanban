@@ -5,6 +5,8 @@ description = "FastAPI backend for the PM project management MVP"
 requires-python = ">=3.12"
 dependencies = [
   "fastapi>=0.115.0",
+  "groq>=1.0.0",
+  "python-dotenv>=1.0.0",
   "uvicorn[standard]>=0.30.0",
 ]
 

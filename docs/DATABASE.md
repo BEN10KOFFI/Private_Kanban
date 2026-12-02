@@ -7,12 +7,12 @@ The approved SQLite schema is in [db_schema.json](./db_schema.json). The backend
 - Create the database file and tables automatically when the backend starts if they do not exist.
 - Seed the MVP user `user`, one board, the five initial columns, and the demo cards only when the database is empty. Store a salted password hash, never the `password` plaintext.
 - Enable SQLite foreign-key enforcement on every database connection.
-- Apply schema changes using numbered SQL migrations tracked with SQLite's `PRAGMA user_version`. Apply each migration in a transaction. The initial schema is version 1.
+- Apply schema changes using numbered SQL migrations tracked with SQLite's `PRAGMA user_version`. Apply each migration in a transaction. The current schema is version 2; version 2 translates unchanged demo board content into French without overwriting user-edited card details or renamed columns.
 - Store the database at `/app/backend/data/pm.sqlite3` in the container and mount a named Docker volume at `/app/backend/data`. This preserves user data when the container is rebuilt or replaced.
 
 ## Backend and frontend data shape
 
-The backend can keep the normalized relational tables internally and return the existing frontend shape: ordered columns with `cardIds`, plus a card object keyed by card ID. Positions preserve column and card order. Card create, delete, move, and column rename should update their rows transactionally.
+The backend keeps the normalized relational tables internally and returns the existing frontend shape: ordered columns with `cardIds`, plus a card object keyed by card ID. Positions preserve column and card order. Card create, edit, delete, and move operations, along with column renames, update their rows transactionally. The frontend fetches this shape on sign-in and refreshes it after each mutation.
 
 ## Authentication boundary
 

@@ -10,6 +10,8 @@ services:
     environment:
       PYTHONUNBUFFERED: "1"
       PM_DATABASE_PATH: /app/backend/data/pm.sqlite3
+    env_file:
+      - .env
     volumes:
       - pm-data:/app/backend/data
 

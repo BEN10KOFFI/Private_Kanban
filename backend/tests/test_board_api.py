@@ -2,12 +2,14 @@ import sqlite3
 from collections.abc import Iterator
 from html.parser import HTMLParser
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from fastapi.testclient import TestClient
+from groq import GroqError
 
 from app.database import initialize_database
-from app.main import create_app
+from app.main import AIChatRequest, _build_ai_messages, create_app
 
 
 ROOT_DIR = Path(__file__).resolve().parents[2]
@@ -51,11 +53,18 @@ def test_initializes_and_seeds_database_once(
         "col-review",
         "col-done",
     ]
+    assert [column["title"] for column in board["columns"]] == [
+        "À faire",
+        "Découverte",
+        "En cours",
+        "À réviser",
+        "Terminé",
+    ]
     assert board["columns"][0]["cardIds"] == ["card-1", "card-2"]
     assert len(board["cards"]) == 8
 
     with sqlite3.connect(database_path) as connection:
-        assert connection.execute("PRAGMA user_version").fetchone()[0] == 1
+        assert connection.execute("PRAGMA user_version").fetchone()[0] == 2
         assert connection.execute("SELECT COUNT(*) FROM users").fetchone()[0] == 1
         password_hash = connection.execute(
             "SELECT password_hash FROM users WHERE username = 'user'"
@@ -172,10 +181,57 @@ def test_database_migration_is_idempotent(database_path: Path) -> None:
         assert connection.execute("SELECT COUNT(*) FROM cards").fetchone()[0] == 8
 
 
+def test_french_migration_translates_only_default_board_content(
+    database_path: Path,
+) -> None:
+    initialize_database(database_path)
+    with sqlite3.connect(database_path) as connection:
+        connection.execute(
+            "UPDATE columns SET title = 'Backlog' WHERE id = 'col-backlog'"
+        )
+        connection.execute(
+            """
+            UPDATE cards
+            SET title = 'Align roadmap themes',
+                details = 'Draft quarterly themes with impact statements and metrics.'
+            WHERE id = 'card-1'
+            """
+        )
+        connection.execute(
+            """
+            UPDATE cards
+            SET title = 'Gather customer signals',
+                details = 'Mes notes personnalisées'
+            WHERE id = 'card-2'
+            """
+        )
+        connection.execute("PRAGMA user_version = 1")
+
+    initialize_database(database_path)
+
+    with sqlite3.connect(database_path) as connection:
+        assert connection.execute("PRAGMA user_version").fetchone()[0] == 2
+        assert connection.execute(
+            "SELECT title FROM columns WHERE id = 'col-backlog'"
+        ).fetchone()[0] == "À faire"
+        assert connection.execute(
+            "SELECT title, details FROM cards WHERE id = 'card-1'"
+        ).fetchone() == (
+            "Définir les axes de la feuille de route",
+            "Élaborer les priorités trimestrielles avec leurs impacts et indicateurs.",
+        )
+        assert connection.execute(
+            "SELECT title, details FROM cards WHERE id = 'card-2'"
+        ).fetchone() == (
+            "Recueillir les retours clients",
+            "Mes notes personnalisées",
+        )
+
+
 def test_frontend_and_existing_api_routes_are_still_served(client: TestClient) -> None:
     page = client.get("/")
     assert page.status_code == 200
-    assert "Kanban Studio" in page.text
+    assert "Studio Kanban" in page.text
 
     parser = StaticAssetParser()
     parser.feed(page.text)
@@ -188,3 +244,263 @@ def test_frontend_and_existing_api_routes_are_still_served(client: TestClient) -
     assert client.get("/api/hello").json() == {
         "message": "Hello from the PM backend API",
     }
+    missing_api = client.get("/api/not-a-route")
+    assert missing_api.status_code == 404
+    assert missing_api.headers["content-type"].startswith("application/json")
+    assert missing_api.json() == {
+        "detail": "Point d’accès API introuvable."
+    }
+
+
+def test_ai_connection_returns_groq_answer(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("app.main._groq_api_key", lambda: "test-key")
+
+    class FakeGroq:
+        def __init__(self, api_key: str) -> None:
+            assert api_key == "test-key"
+            self.chat = SimpleNamespace(completions=SimpleNamespace(create=self.create))
+
+        def create(self, **kwargs: object) -> SimpleNamespace:
+            assert kwargs["model"] == "openai/gpt-oss-120b"
+            assert kwargs["messages"] == [
+                {"role": "user", "content": "Reply with only the answer: 2 + 2"}
+            ]
+            assert kwargs["temperature"] == 0
+            return SimpleNamespace(
+                choices=[
+                    SimpleNamespace(
+                        message=SimpleNamespace(content="4"),
+                    )
+                ]
+            )
+
+    monkeypatch.setattr("app.main.Groq", FakeGroq)
+
+    response = client.post("/api/ai/test")
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "model": "openai/gpt-oss-120b",
+        "answer": "4",
+    }
+
+
+def test_ai_connection_requires_configured_key(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("app.main._groq_api_key", lambda: None)
+
+    response = client.post("/api/ai/test")
+
+    assert response.status_code == 503
+    assert response.json() == {
+        "detail": "La clé API Groq n’est pas configurée."
+    }
+
+
+def test_ai_connection_handles_groq_error(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("app.main._groq_api_key", lambda: "test-key")
+
+    class FakeGroq:
+        def __init__(self, api_key: str) -> None:
+            self.chat = SimpleNamespace(completions=SimpleNamespace(create=self.create))
+
+        def create(self, **_: object) -> None:
+            raise GroqError("provider unavailable")
+
+    monkeypatch.setattr("app.main.Groq", FakeGroq)
+
+    response = client.post("/api/ai/test")
+
+    assert response.status_code == 502
+    assert response.json() == {
+        "detail": "Groq a renvoyé une erreur ou est injoignable."
+    }
+
+
+def test_ai_payload_contains_board_history_and_question() -> None:
+    board = client_board = {
+        "columns": [{"id": "col-backlog", "title": "Backlog", "cardIds": []}],
+        "cards": {},
+    }
+    request = AIChatRequest(
+        message="Create a task",
+        history=[{"role": "user", "content": "Show me the backlog"}],
+    )
+
+    messages = _build_ai_messages(request, board)
+
+    assert "Current board JSON:" in messages[-1]["content"]
+    assert '"col-backlog"' in messages[-1]["content"]
+    assert "Create a task" in messages[-1]["content"]
+    assert messages[1] == {
+        "role": "user",
+        "content": "Show me the backlog",
+    }
+    assert "en français" in messages[0]["content"]
+    assert client_board == board
+
+
+def test_ai_chat_answers_without_board_updates(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("app.main._groq_api_key", lambda: "test-key")
+
+    class FakeGroq:
+        def __init__(self, api_key: str) -> None:
+            self.chat = SimpleNamespace(completions=SimpleNamespace(create=self.create))
+
+        def create(self, **_: object) -> SimpleNamespace:
+            return SimpleNamespace(
+                choices=[
+                    SimpleNamespace(
+                        message=SimpleNamespace(
+                            content='{"message":"There are five columns.","updates":[]}'
+                        )
+                    )
+                ]
+            )
+
+    monkeypatch.setattr("app.main.Groq", FakeGroq)
+
+    response = client.post(
+        "/api/ai/chat",
+        json={"message": "How many columns are there?", "history": []},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["message"] == "There are five columns."
+    assert response.json()["updates"] == []
+    assert len(response.json()["board"]["columns"]) == 5
+
+
+def test_ai_chat_applies_valid_board_updates(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("app.main._groq_api_key", lambda: "test-key")
+
+    class FakeGroq:
+        def __init__(self, api_key: str) -> None:
+            self.chat = SimpleNamespace(completions=SimpleNamespace(create=self.create))
+
+        def create(self, **_: object) -> SimpleNamespace:
+            content = (
+                '{"message":"Updated the board.","updates":[{"type":"rename_column",'
+                '"column_id":"col-backlog","title":"Ready"},{"type":"create_card",'
+                '"column_id":"col-backlog","title":"AI task","details":"Created by AI"},'
+                '{"type":"move_card","card_id":"card-1","column_id":"col-review",'
+                '"position":1}]}'
+            )
+            return SimpleNamespace(
+                choices=[
+                    SimpleNamespace(
+                        message=SimpleNamespace(content=content)
+                    )
+                ]
+            )
+
+    monkeypatch.setattr("app.main.Groq", FakeGroq)
+
+    response = client.post(
+        "/api/ai/chat",
+        json={"message": "Rename backlog and move a card"},
+    )
+
+    assert response.status_code == 200
+    board = response.json()["board"]
+    backlog = next(
+        column for column in board["columns"] if column["id"] == "col-backlog"
+    )
+    review = next(
+        column for column in board["columns"] if column["id"] == "col-review"
+    )
+    assert backlog["title"] == "Ready"
+    assert "card-1" not in backlog["cardIds"]
+    assert "card-1" in review["cardIds"]
+    assert any(
+        card["title"] == "AI task"
+        for card in board["cards"].values()
+    )
+
+    restore = client.patch(
+        "/api/columns/col-backlog",
+        json={"title": "Backlog"},
+    )
+    assert restore.status_code == 200
+    ai_card = next(
+        (card_id for card_id, card in board["cards"].items()
+         if card["title"] == "AI task"),
+        None,
+    )
+    if ai_card:
+        assert client.delete(f"/api/cards/{ai_card}").status_code == 204
+    assert client.patch(
+        "/api/cards/card-1/move",
+        json={"column_id": "col-backlog", "position": 0},
+    ).status_code == 200
+
+
+def test_ai_chat_rejects_malformed_output(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("app.main._groq_api_key", lambda: "test-key")
+
+    class FakeGroq:
+        def __init__(self, api_key: str) -> None:
+            self.chat = SimpleNamespace(completions=SimpleNamespace(create=self.create))
+
+        def create(self, **_: object) -> SimpleNamespace:
+            return SimpleNamespace(
+                choices=[
+                    SimpleNamespace(
+                        message=SimpleNamespace(content='{"message":"Missing updates"}')
+                    )
+                ]
+            )
+
+    monkeypatch.setattr("app.main.Groq", FakeGroq)
+
+    response = client.post("/api/ai/chat", json={"message": "Do something"})
+
+    assert response.status_code == 502
+    assert response.json() == {
+        "detail": "Groq a renvoyé une réponse structurée invalide."
+    }
+
+
+def test_ai_chat_rejects_unknown_update_and_preserves_board(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("app.main._groq_api_key", lambda: "test-key")
+
+    class FakeGroq:
+        def __init__(self, api_key: str) -> None:
+            self.chat = SimpleNamespace(completions=SimpleNamespace(create=self.create))
+
+        def create(self, **_: object) -> SimpleNamespace:
+            content = (
+                '{"message":"Invalid request.","updates":[{"type":"rename_column",'
+                '"column_id":"missing","title":"Changed"}]}'
+            )
+            return SimpleNamespace(
+                choices=[
+                    SimpleNamespace(
+                        message=SimpleNamespace(content=content)
+                    )
+                ]
+            )
+
+    monkeypatch.setattr("app.main.Groq", FakeGroq)
+    before = client.get("/api/board").json()
+
+    response = client.post("/api/ai/chat", json={"message": "Rename missing"})
+
+    assert response.status_code == 422
+    assert response.json()["detail"] == (
+        "Modification de l’assistant refusée : Identifiant de colonne inconnu."
+    )
+    assert client.get("/api/board").json() == before

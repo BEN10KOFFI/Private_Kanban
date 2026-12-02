@@ -10,13 +10,14 @@ This document breaks the project into explicit, testable stages. Each part is tr
 - The sign-in is an MVP-only client-side gate, not server-side authentication or a security boundary.
 - Part 5 is complete: the user approved the SQLite schema in [DATABASE.md](./DATABASE.md) and [db_schema.json](./db_schema.json).
 - Part 6 is implemented and tested: SQLite persistence and board API routes are in place. The user approved keeping this phase local-only; Docker Compose binds to `127.0.0.1`, and the API remains unauthenticated until server-side sessions are implemented.
+- Part 7 is implemented and tested: the frontend loads and saves board state through the API, including card edits, and browser tests confirm changes persist after reload.
 - The frontend is a static Next.js export served by FastAPI from `/`.
 - Docker maps host port `8001` to container port `8000`. Use `http://localhost:8001/`; port `8000` previously returned the old placeholder page in the user's environment. The exact cause of that port-8000 response was not established.
 - Drag-and-drop targeting uses pointer intersection first with a nearest-corner fallback. A real browser check and the user confirmed moving a card between columns works and the card leaves its source column. The browser test asserts both conditions.
 - On Windows, from the repository root, start with `.\scripts\start.ps1` and stop with `.\scripts\stop.ps1`. The start script builds and starts the Compose service and reports a non-zero Compose exit code.
 - On macOS/Linux, use `./scripts/start.sh` and `./scripts/stop.sh`.
 - Confirm the service with `docker compose ps`; the host port should show `127.0.0.1:8001->8000`. The root page should show Kanban Studio with five columns. API checks are `http://localhost:8001/api/health`, `http://localhost:8001/api/hello`, and `http://localhost:8001/api/board`.
-- Board API changes persist in the SQLite database volume. The frontend remains demo-only until Part 7 connects it to the API.
+- Board API changes persist in the SQLite database volume, and the frontend now reads and writes those changes through FastAPI.
 
 ## Part 1: Planning and repo guidance
 
@@ -164,21 +165,21 @@ Success criteria:
 Goal: replace local in-memory board state with persistent backend-backed state.
 
 Checklist:
-- [ ] Replace the current demo-only state management with API calls to the backend.
-- [ ] Fetch the board on login and after updates.
-- [ ] Update the frontend to send card moves, renames, and creation/deletion actions to the API.
-- [ ] Handle loading, error, and refresh states without breaking the user experience.
-- [ ] Add end-to-end tests covering the real UI flow against the running backend.
+- [x] Replace the current demo-only state management with API calls to the backend.
+- [x] Fetch the board on login and after updates.
+- [x] Update the frontend to send card moves, renames, card edits, and creation/deletion actions to the API.
+- [x] Handle loading, error, and refresh states without breaking the user experience.
+- [x] Add end-to-end tests covering the real UI flow against FastAPI and an isolated SQLite database.
 
 Tests and validation:
-- Browser tests verifying board loads from persistent data.
-- State transition tests for drag-and-drop and column changes.
-- Ensure the UI stays consistent after refresh or re-login.
+- [x] Browser tests verifying the board loads from persistent data.
+- [x] State transition tests for drag-and-drop and column/card changes.
+- [x] Ensure the UI stays consistent after refresh or re-login.
 
 Success criteria:
-- The board is persistent across API-backed updates.
-- The UI reflects backend changes with no stale state.
-- The application behaves like a real project management tool rather than a demo.
+- [x] The board is persistent across API-backed updates.
+- [x] The UI reflects backend changes with no stale state.
+- [x] The application behaves like a real project management tool rather than a demo.
 
 ---
 
@@ -187,11 +188,11 @@ Success criteria:
 Goal: ensure the backend can successfully call Groq using the configured model and API key.
 
 Checklist:
-- [ ] Configure the Groq client code with the environment setting from the project root `.env`.
-- [ ] Use the model `openai/gpt-oss-120b` as specified in the project requirements.
-- [ ] Add a minimal connectivity test that asks the model a trivial prompt such as `2 + 2`.
-- [ ] Confirm the backend returns a valid result and the service is responding.
-- [ ] Document any required environment setup and error handling for missing credentials.
+- [x] Configure the Groq client code with the environment setting from the project root `.env`.
+- [x] Use the model `openai/gpt-oss-120b` as specified in the project requirements.
+- [x] Add a minimal connectivity test that asks the model a trivial prompt such as `2 + 2`.
+- [x] Confirm the backend returns a valid result and the service is responding.
+- [x] Document any required environment setup and error handling for missing credentials.
 
 Tests and validation:
 - Run a backend test that sends a simple prompt and expects a valid response.
@@ -208,11 +209,11 @@ Success criteria:
 Goal: send the board JSON plus user question and conversation history to the model, then parse structured output containing user-facing content and optional board updates.
 
 Checklist:
-- [ ] Build a backend request payload that includes the current board JSON, the user question, and relevant conversation history.
-- [ ] Define a strict structured-output schema for AI responses with both message text and optional card/board updates.
-- [ ] Validate that the model can produce structured updates without malformed output.
-- [ ] Add backend logic to apply valid AI changes to the board if they are present.
-- [ ] Add thorough tests for standard prompts, invalid outputs, and valid board edits.
+- [x] Build a backend request payload that includes the current board JSON, the user question, and relevant conversation history.
+- [x] Define a strict structured-output schema for AI responses with both message text and optional card/board updates.
+- [x] Validate that the model can produce structured updates without malformed output.
+- [x] Add backend logic to apply valid AI changes to the board if they are present.
+- [x] Add thorough tests for standard prompts, invalid outputs, and valid board edits.
 
 Tests and validation:
 - Unit tests for payload composition and schema parsing.
@@ -231,12 +232,12 @@ Success criteria:
 Goal: add the sidebar chat experience and let AI-driven board changes refresh the board automatically in the UI.
 
 Checklist:
-- [ ] Add a persistent AI chat sidebar to the frontend layout.
-- [ ] Connect the chat to the backend AI route.
-- [ ] Send the current board state and chat history to the backend.
-- [ ] Display AI responses in the sidebar and render board updates when the model requests them.
-- [ ] Refresh the UI automatically after valid AI-driven board changes.
-- [ ] Add tests for chat interactions and AI-triggered board updates.
+- [x] Add a persistent AI chat sidebar to the frontend layout.
+- [x] Connect the chat to the backend AI route.
+- [x] Send the current board state and chat history to the backend.
+- [x] Display AI responses in the sidebar and render board updates when the model requests them.
+- [x] Refresh the UI automatically after valid AI-driven board changes.
+- [x] Add tests for chat interactions and AI-triggered board updates.
 
 Tests and validation:
 - End-to-end tests for sending a prompt and receiving a reply.

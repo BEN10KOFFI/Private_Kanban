@@ -18,6 +18,25 @@ The backend is set up to do the following:
 - `app/__init__.py`: package marker
 - `tests/test_board_api.py`: API, persistence, and static-serving integration tests
 
+## Groq configuration
+
+Set `groq_api_key` in the repository-root `.env` file or set `GROQ_API_KEY`
+in the backend environment. Docker Compose loads the root `.env` automatically.
+The model is `openai/gpt-oss-120b`.
+
+The `POST /api/ai/test` route sends a trivial `2 + 2` prompt and reports the
+model answer. It returns `503` when no key is configured and `502` when Groq
+cannot be reached or returns an error.
+
+## Structured board assistance
+
+`POST /api/ai/chat` accepts `{ "message": "...", "history": [...] }`.
+The backend includes the current board, request history, and a Pydantic-derived
+JSON schema in the Groq prompt. The response requires `message` and `updates`.
+Supported updates are column rename, card create, card edit, card move, and
+card delete. All updates run in one transaction and invalid IDs or positions
+return `422` without partially changing the board.
+
 ## Runtime expectations
 
 - Python 3.12+

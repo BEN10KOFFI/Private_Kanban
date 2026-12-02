@@ -7,6 +7,8 @@ RUN npm ci
 COPY frontend/ ./
 RUN npm run build
 
+FROM ghcr.io/astral-sh/uv:latest AS uv
+
 FROM python:3.12-slim
 
 WORKDIR /app/backend
@@ -14,7 +16,7 @@ WORKDIR /app/backend
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1
 
-RUN pip install --no-cache-dir uv
+COPY --from=uv /uv /uvx /bin/
 
 COPY backend/pyproject.toml ./
 COPY backend/app ./app

@@ -7,41 +7,50 @@ from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 MVP_USERNAME = "user"
 MVP_PASSWORD = "password"
 
 INITIAL_COLUMNS = [
-    ("col-backlog", "Backlog", ["card-1", "card-2"]),
-    ("col-discovery", "Discovery", ["card-3"]),
-    ("col-progress", "In Progress", ["card-4", "card-5"]),
-    ("col-review", "Review", ["card-6"]),
-    ("col-done", "Done", ["card-7", "card-8"]),
+    ("col-backlog", "À faire", ["card-1", "card-2"]),
+    ("col-discovery", "Découverte", ["card-3"]),
+    ("col-progress", "En cours", ["card-4", "card-5"]),
+    ("col-review", "À réviser", ["card-6"]),
+    ("col-done", "Terminé", ["card-7", "card-8"]),
 ]
 
 INITIAL_CARDS = {
     "card-1": (
-        "Align roadmap themes",
-        "Draft quarterly themes with impact statements and metrics.",
+        "Définir les axes de la feuille de route",
+        "Élaborer les priorités trimestrielles avec leurs impacts et indicateurs.",
     ),
     "card-2": (
-        "Gather customer signals",
-        "Review support tags, sales notes, and churn feedback.",
+        "Recueillir les retours clients",
+        "Examiner les demandes au support, les notes commerciales et les retours de résiliation.",
     ),
     "card-3": (
-        "Prototype analytics view",
-        "Sketch initial dashboard layout and key drill-downs.",
+        "Prototyper la vue analytique",
+        "Esquisser la mise en page initiale du tableau de bord et ses principaux niveaux de détail.",
     ),
     "card-4": (
-        "Refine status language",
-        "Standardize column labels and tone across the board.",
+        "Harmoniser les statuts",
+        "Uniformiser les noms des colonnes et le ton du tableau.",
     ),
-    "card-5": ("Design card layout", "Add hierarchy and spacing for scanning dense lists."),
-    "card-6": ("QA micro-interactions", "Verify hover, focus, and loading states."),
-    "card-7": ("Ship marketing page", "Final copy approved and asset pack delivered."),
+    "card-5": (
+        "Concevoir les cartes",
+        "Améliorer la hiérarchie et l’espacement pour parcourir rapidement les listes.",
+    ),
+    "card-6": (
+        "Tester les micro-interactions",
+        "Vérifier les états au survol, à la sélection et pendant le chargement.",
+    ),
+    "card-7": (
+        "Publier la page marketing",
+        "Texte final approuvé et ressources graphiques livrées.",
+    ),
     "card-8": (
-        "Close onboarding sprint",
-        "Document release notes and share internally.",
+        "Clôturer le sprint d’intégration",
+        "Rédiger les notes de version et les partager en interne.",
     ),
 }
 
@@ -70,6 +79,77 @@ def initialize_database(database_path: Path) -> None:
                 f"version {SCHEMA_VERSION}."
             )
         if version == SCHEMA_VERSION:
+            return
+
+        if version == 1:
+            connection.execute("BEGIN")
+            for column_id, old_title, new_title in [
+                ("col-backlog", "Backlog", "À faire"),
+                ("col-discovery", "Discovery", "Découverte"),
+                ("col-progress", "In Progress", "En cours"),
+                ("col-review", "Review", "À réviser"),
+                ("col-done", "Done", "Terminé"),
+            ]:
+                connection.execute(
+                    "UPDATE columns SET title = ? WHERE id = ? AND title = ?",
+                    (new_title, column_id, old_title),
+                )
+
+            old_cards = {
+                "card-1": (
+                    "Align roadmap themes",
+                    "Draft quarterly themes with impact statements and metrics.",
+                ),
+                "card-2": (
+                    "Gather customer signals",
+                    "Review support tags, sales notes, and churn feedback.",
+                ),
+                "card-3": (
+                    "Prototype analytics view",
+                    "Sketch initial dashboard layout and key drill-downs.",
+                ),
+                "card-4": (
+                    "Refine status language",
+                    "Standardize column labels and tone across the board.",
+                ),
+                "card-5": (
+                    "Design card layout",
+                    "Add hierarchy and spacing for scanning dense lists.",
+                ),
+                "card-6": (
+                    "QA micro-interactions",
+                    "Verify hover, focus, and loading states.",
+                ),
+                "card-7": (
+                    "Ship marketing page",
+                    "Final copy approved and asset pack delivered.",
+                ),
+                "card-8": (
+                    "Close onboarding sprint",
+                    "Document release notes and share internally.",
+                ),
+            }
+            timestamp = datetime.now(timezone.utc).isoformat()
+            for card_id, (old_title, old_details) in old_cards.items():
+                new_title, new_details = INITIAL_CARDS[card_id]
+                connection.execute(
+                    """
+                    UPDATE cards
+                    SET title = ?,
+                        details = CASE WHEN details = ? THEN ? ELSE details END,
+                        updated_at = ?
+                    WHERE id = ? AND title = ?
+                    """,
+                    (
+                        new_title,
+                        old_details,
+                        new_details,
+                        timestamp,
+                        card_id,
+                        old_title,
+                    ),
+                )
+            connection.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
             return
 
         connection.execute("BEGIN")
@@ -137,7 +217,7 @@ def initialize_database(database_path: Path) -> None:
             INSERT INTO boards (id, user_id, title, created_at, updated_at)
             VALUES (?, ?, ?, ?, ?)
             """,
-            (board_id, user_id, "Kanban Studio", timestamp, timestamp),
+            (board_id, user_id, "Studio Kanban", timestamp, timestamp),
         )
         for column_position, (column_id, title, card_ids) in enumerate(
             INITIAL_COLUMNS

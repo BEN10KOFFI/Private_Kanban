@@ -17,56 +17,56 @@ export type BoardData = {
 
 export const initialData: BoardData = {
   columns: [
-    { id: "col-backlog", title: "Backlog", cardIds: ["card-1", "card-2"] },
-    { id: "col-discovery", title: "Discovery", cardIds: ["card-3"] },
+    { id: "col-backlog", title: "À faire", cardIds: ["card-1", "card-2"] },
+    { id: "col-discovery", title: "Découverte", cardIds: ["card-3"] },
     {
       id: "col-progress",
-      title: "In Progress",
+      title: "En cours",
       cardIds: ["card-4", "card-5"],
     },
-    { id: "col-review", title: "Review", cardIds: ["card-6"] },
-    { id: "col-done", title: "Done", cardIds: ["card-7", "card-8"] },
+    { id: "col-review", title: "À réviser", cardIds: ["card-6"] },
+    { id: "col-done", title: "Terminé", cardIds: ["card-7", "card-8"] },
   ],
   cards: {
     "card-1": {
       id: "card-1",
-      title: "Align roadmap themes",
-      details: "Draft quarterly themes with impact statements and metrics.",
+      title: "Définir les axes de la feuille de route",
+      details: "Élaborer les priorités trimestrielles avec leurs impacts et indicateurs.",
     },
     "card-2": {
       id: "card-2",
-      title: "Gather customer signals",
-      details: "Review support tags, sales notes, and churn feedback.",
+      title: "Recueillir les retours clients",
+      details: "Examiner les demandes au support, les notes commerciales et les retours de résiliation.",
     },
     "card-3": {
       id: "card-3",
-      title: "Prototype analytics view",
-      details: "Sketch initial dashboard layout and key drill-downs.",
+      title: "Prototyper la vue analytique",
+      details: "Esquisser la mise en page initiale du tableau de bord et ses principaux niveaux de détail.",
     },
     "card-4": {
       id: "card-4",
-      title: "Refine status language",
-      details: "Standardize column labels and tone across the board.",
+      title: "Harmoniser les statuts",
+      details: "Uniformiser les noms des colonnes et le ton du tableau.",
     },
     "card-5": {
       id: "card-5",
-      title: "Design card layout",
-      details: "Add hierarchy and spacing for scanning dense lists.",
+      title: "Concevoir les cartes",
+      details: "Améliorer la hiérarchie et l’espacement pour parcourir rapidement les listes.",
     },
     "card-6": {
       id: "card-6",
-      title: "QA micro-interactions",
-      details: "Verify hover, focus, and loading states.",
+      title: "Tester les micro-interactions",
+      details: "Vérifier les états au survol, à la sélection et pendant le chargement.",
     },
     "card-7": {
       id: "card-7",
-      title: "Ship marketing page",
-      details: "Final copy approved and asset pack delivered.",
+      title: "Publier la page marketing",
+      details: "Texte final approuvé et ressources graphiques livrées.",
     },
     "card-8": {
       id: "card-8",
-      title: "Close onboarding sprint",
-      details: "Document release notes and share internally.",
+      title: "Clôturer le sprint d’intégration",
+      details: "Rédiger les notes de version et les partager en interne.",
     },
   },
 };
@@ -159,10 +159,4 @@ export const moveCard = (
     }
     return column;
   });
-};
-
-export const createId = (prefix: string) => {
-  const randomPart = Math.random().toString(36).slice(2, 8);
-  const timePart = Date.now().toString(36);
-  return `${prefix}-${randomPart}${timePart}`;
 };

@@ -20,7 +20,7 @@ const LoginScreen = () => {
     event.preventDefault();
 
     if (!isValidCredentials(username, password)) {
-      setError("Incorrect username or password.");
+      setError("Nom d’utilisateur ou mot de passe incorrect.");
       return;
     }
 
@@ -31,18 +31,18 @@ const LoginScreen = () => {
     <main className="grid min-h-screen place-items-center bg-[var(--surface)] px-6 py-12">
       <section className="w-full max-w-md rounded-[32px] border border-[var(--stroke)] bg-white p-8 shadow-[var(--shadow)] sm:p-10">
         <p className="text-xs font-semibold uppercase tracking-[0.3em] text-[var(--gray-text)]">
-          Kanban Studio
+          Studio Kanban
         </p>
         <h1 className="mt-4 font-display text-3xl font-semibold text-[var(--navy-dark)]">
-          Welcome back
+          Bon retour
         </h1>
         <p className="mt-3 text-sm leading-6 text-[var(--gray-text)]">
-          Sign in to open your project board.
+          Connectez-vous pour accéder à votre tableau de projet.
         </p>
 
         <form className="mt-8 flex flex-col gap-5" onSubmit={handleSubmit}>
           <label className="flex flex-col gap-2 text-sm font-semibold text-[var(--navy-dark)]">
-            Username
+            Nom d’utilisateur
             <input
               autoComplete="username"
               className="rounded-xl border border-[var(--stroke)] bg-[var(--surface)] px-4 py-3 font-normal outline-none transition focus:border-[var(--primary-blue)]"
@@ -57,7 +57,7 @@ const LoginScreen = () => {
           </label>
 
           <label className="flex flex-col gap-2 text-sm font-semibold text-[var(--navy-dark)]">
-            Password
+            Mot de passe
             <input
               autoComplete="current-password"
               className="rounded-xl border border-[var(--stroke)] bg-[var(--surface)] px-4 py-3 font-normal outline-none transition focus:border-[var(--primary-blue)]"
@@ -82,7 +82,7 @@ const LoginScreen = () => {
             className="rounded-xl bg-[var(--secondary-purple)] px-5 py-3 text-sm font-semibold text-white transition hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary-blue)]"
             type="submit"
           >
-            Sign in
+            Se connecter
           </button>
         </form>
       </section>
